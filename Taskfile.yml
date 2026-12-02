@@ -1,0 +1,85 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+vars:
+  BINARY: 'goembed_ex_text{{if eq OS "windows"}}.exe{{end}}'
+
+tasks:
+  default:
+    desc: Default task
+    cmds:
+      - task: run
+
+  run:
+    desc: Run the Go application
+    cmds:
+      - go run main.go
+
+  test:
+    desc: Run tests
+    cmds:
+      - go test ./...
+
+  test-race:
+    desc: Run tests with the race detector
+    cmds:
+      - go test -race ./...
+
+  coverage:
+    desc: Generate a coverage report
+    cmds:
+      - go test -coverprofile=coverage.out ./...
+      - go tool cover -func=coverage.out
+
+  tidy:
+    desc: Tidy and verify Go modules
+    cmds:
+      - go mod tidy
+      - go mod verify
+
+  check:
+    desc: Run checks used by CI
+    cmds:
+      - task: fmt-check
+      - task: lint
+      - task: test
+      - task: audit
+
+  fmt-check:
+    desc: Check that Go files are formatted
+    cmds:
+      - test -z "$(gofmt -l .)"
+
+  lint:
+    desc: Run linter on the Go code
+    cmds:
+      - go vet ./...
+      - golangci-lint run ./...
+
+  audit:
+    cmds:
+      - govulncheck -show verbose ./...
+
+  fmt:
+    desc: Format the Go code
+    cmds:
+      # - go fmt ./...
+      - goimports -w .
+      - oxfmt
+
+  update:
+    desc: Update dependencies and format the Go code
+    cmds:
+      - go get -u ./...
+      - task: tidy
+
+  build:
+    desc: Build the Go application
+    cmds:
+      - go build -trimpath -buildvcs=false -o {{.BINARY}} -ldflags "-s -w" main.go
+
+  release:
+    desc: Build and release the Go application using GoReleaser v2
+    cmds:
+      - goreleaser build --snapshot --clean
